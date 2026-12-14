@@ -17,14 +17,20 @@ jfet-analyzer/
 ├── README.md
 ├── .gitignore
 ├── src/
-│   ├── jfet_model.py    # Transfer model + สร้างข้อมูลกราฟ
-│   ├── self_bias.py     # Self-bias solver + region check
-│   ├── plot_transfer.py # รันแล้วสร้างกราฟ transfer_curve.png
-│   └── main.py          # CLI ตัวอย่างรัน transfer + self-bias
+│   ├── jfet_model.py    # Transfer model + สร้างข้อมูลกราฟ (Shockley)
+│   ├── self_bias.py     # Self-bias solver + region/saturation check
+│   ├── plot_transfer.py # CLI: สร้างกราฟ transfer_curve.png
+│   ├── main.py          # CLI ตัวอย่างรัน transfer + self-bias
+│   └── web_app.py       # Flask web UI (เรียก model/solver เดิม ไม่คัดลอกสมการ)
+├── templates/
+│   └── index.html       # หน้าเว็บแสดง input/result/plot/warning
+├── static/
+│   └── style.css
 ├── docs/
 │   ├── ideas.md         # ไอเดียก่อนใช้ AI + AI review
 │   ├── design.md        # Requirements, contract, diagram
-│   └── validation.md    # ตารางตรวจสอบ J1-J6
+│   ├── plan.md          # แผนทำงานทีละขั้น (writing-plans)
+│   └── validation.md    # ตารางตรวจสอบ J1-J6 + web check
 └── outputs/
     └── transfer_curve.png
 ```
@@ -37,18 +43,26 @@ jfet-analyzer/
 ```bash
 python3 --version
 python3 -c "import matplotlib; print(matplotlib.__version__)"
-python3 -m pip install matplotlib   # ถ้ายังไม่มี
+python3 -m pip install -r requirements.txt
+# หรืออย่างน้อย: python3 -m pip install matplotlib flask
 ```
 
 ## วิธีรัน
 
-### 1) สร้างกราฟ Transfer Curve
+### 1) เว็บแอป (แนะนำสำหรับใช้งาน/เดโม)
+```bash
+python3 src/web_app.py
+```
+แล้วเปิด `http://127.0.0.1:5005`  
+เว็บนี้เรียกใช้โมเดลเดียวกับ CLI (`src/jfet_model.py`, `src/self_bias.py`) ไม่มีการคัดลอกสมการซ้ำ
+
+### 2) สร้างกราฟ Transfer Curve (CLI)
 ```bash
 python3 src/plot_transfer.py
 ```
 ผลลัพธ์: สร้างไฟล์ `outputs/transfer_curve.png` (IDSS=8 mA, VP=-4 V)
 
-### 2) รันตัวอย่าง Self-Bias + Transfer summary
+### 3) รันตัวอย่าง Self-Bias + Transfer summary (CLI)
 ```bash
 python3 src/main.py
 ```

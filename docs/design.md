@@ -6,8 +6,9 @@
 ## Scope (Lab 5)
 - N-channel JFET 1 ตัว
 - DC Transfer Characteristic (Shockley) + DC Self-Bias Q-point
-- อินเทอร์เฟซ: Python CLI + กราฟ 1 รูป (`matplotlib`)
-- ไม่ทำ: AC analysis, MOSFET, transient, GUI/Web, SPICE
+- อินเทอร์เฟซหลักตามโจทย์: Python CLI + กราฟ 1 รูป (`matplotlib`)
+- อินเทอร์เฟซเพิ่ม (ตามคำขอผู้ใช้): Flask web UI (`src/web_app.py`) ที่เรียกโมเดล/solver เดิม (ไม่คัดลอกสมการ, ไม่ใช้ SPICE)
+- ไม่ทำ: AC analysis, MOSFET, transient, SPICE
 
 ## Functional Requirements (FR)
 - **FR-01 (Transfer point):** โปรแกรมรับ `IDSS (mA)`, `VP (V, VP<0)`, `VGS (V)` แล้วคืนค่า `ID (mA)` และสถานะ (`VALID`/`CUTOFF`) ตามสมการ Shockley ในช่วง `VP <= VGS <= 0`

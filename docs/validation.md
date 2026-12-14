@@ -104,7 +104,18 @@ Check: VGS=0V -> ID=8.000 mA, VGS=-2V -> ID=2.000 mA, VGS=-4V -> ID=0.000 mA
 
 ไฟล์กราฟ: `outputs/transfer_curve.png` (แกนมีหน่วย `VGS (V)`, `ID (mA)`)
 
+## Web UI check (เพิ่มตามคำขอผู้ใช้ — ใช้โมเดล/solver เดิม)
+ทดสอบผ่าน Flask test client (`python3` + `PYTHONPATH=src`) วันที่ตรวจจริง:
+- `GET /` -> 200 (หน้าเว็บโหลด)
+- `POST /analyze` (J4: VDD=15,RD=2,RS=1,IDSS=8,VP=-4,VGS=-2) -> 200 และแสดง `ID=2.000 mA`, `IDQ=2.000 mA`, `VGSQ=-2.000 V`, `VDSQ=9.000 V`, `SATURATION`
+- `POST /analyze` (J5: VDD=6) -> 200 และแสดง `VDSQ=0.000 V`, `WARNING`, `not a reliable Q-point`
+- `POST /analyze` (J6a VP=+4) -> 200 พร้อมข้อความ error `VP must be < 0 ...`
+- `POST /analyze` (J6b VGS=+1) -> 200 พร้อมข้อความ error `VGS > 0 is outside this lab...`
+
+หมายเหตุ: เว็บเป็นชั้นแสดงผล (Flask) ที่เรียก `src/jfet_model.py` และ `src/self_bias.py` โดยไม่คัดลอกสมการ จึงให้ผลตรงกับ CLI/J1-J6
+
 ## สรุป
 - ผ่านทุกกรณีที่ทดสอบ (J1-J6): ผลคำนวณตรงกับสมการอ้างอิง
 - กรณี J5 แสดง WARNING ถูกต้อง (ไม่แสดง false success)
 - กรณี input ผิดขอบเขต (J6) ถูก reject ด้วยข้อความชัดเจน
+- เว็บ UI แสดงผลตรงกับโมเดลเดียวกัน (ทดสอบ J4/J5/J6 ผ่าน)

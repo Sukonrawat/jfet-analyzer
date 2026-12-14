@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JFET Analyzer — Lab 05</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="over">ENG29 2121 · Lab 05 (2/2569)</p>
+      <h1>N-channel JFET Analyzer</h1>
+      <p class="sub">Transfer Characteristic (Shockley) + Self-Bias Q-point · ผลคำนวณตรวจสอบย้อนกลับได้</p>
+    </div>
+  </header>
+
+  <main class="wrap grid">
+    <section class="card">
+      <h2>Input</h2>
+      <p class="muted">หน่วย: IDSS (mA), VP (V, N-channel &lt; 0), VGS (V), VDD (V), RD/RS (kΩ)</p>
+      {% if error %}
+      <div class="alert bad"><strong>Input / Model Error:</strong> {{ error }}</div>
+      {% endif %}
+      <form method="post" action="/analyze" class="form">
+        <fieldset>
+          <legend>Transfer (Shockley)</legend>
+          <label>IDSS (mA)<input name="idss" type="number" step="any" value="{{ form.idss }}" required></label>
+          <label>VP = VGS(off) (V, &lt; 0)<input name="vp" type="number" step="any" value="{{ form.vp }}" required></label>
+          <label>VGS ที่ต้องการตรวจ (V)<input name="vgs" type="number" step="any" value="{{ form.vgs }}" required></label>
+        </fieldset>
+        <fieldset>
+          <legend>Self-Bias (DC)</legend>
+          <label>VDD (V)<input name="vdd" type="number" step="any" value="{{ form.vdd }}" required></label>
+          <label>RD (kΩ)<input name="rd" type="number" step="any" value="{{ form.rd }}" required></label>
+          <label>RS (kΩ)<input name="rs" type="number" step="any" value="{{ form.rs }}" required></label>
+        </fieldset>
+        <button type="submit" class="btn">คำนวณ / Plot</button>
+      </form>
+      <p class="muted small">ขอบเขต Shockley: VP &le; VGS &le; 0. ถ้า VGS &gt; 0 หรือ VP &ge; 0 จะถูกปฏิเสธ (ไม่คำนวณหลอก)</p>
+    </section>
+
+    <section class="card">
+      <h2>Transfer Result</h2>
+      {% if result %}
+        <div class="kv">
+          <div><span class="k">VGS</span><span class="v">{{ "%.3f"|format(result.vgs) }} V</span></div>
+          <div><span class="k">ID (Shockley)</span><span class="v">{{ "%.4f"|format(result.point_id) }} mA</span></div>
+          <div><span class="k">Status</span><span class="v"><span class="pill {{ result.point_status|lower }}">{{ result.point_status }}</span></span></div>
+        </div>
+        <p class="muted small">สมการ: ID = IDSS × (1 − VGS/VP)², ใช้เมื่อ VP ≤ VGS ≤ 0 (N-channel)</p>
+      {% else %}
+        <p class="muted">กด “คำนวณ / Plot” เพื่อดูผล</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Self-Bias Q-point</h2>
+      {% if result %}
+        {% set b = result.bias %}
+        <div class="kv">
+          <div><span class="k">IDQ</span><span class="v">{{ "%.3f"|format(b.idq_ma) }} mA</span></div>
+          <div><span class="k">VGSQ</span><span class="v">{{ "%.3f"|format(b.vgsq_v) }} V</span></div>
+          <div><span class="k">VDSQ</span><span class="v">{{ "%.3f"|format(b.vdsq_v) }} V</span></div>
+          <div><span class="k">VS</span><span class="v">{{ "%.3f"|format(b.vs_v) }} V</span></div>
+          <div><span class="k">VD</span><span class="v">{{ "%.3f"|format(b.vd_v) }} V</span></div>
+          <div><span class="k">Region/Status</span>
+            <span class="v"><span class="pill {{ b.status|lower }}">{{ b.status }}</span></span></div>
+        </div>
+        {% if result.saturation_limit is not none %}
+        <p class="muted small">เงื่อนไข Saturation: VDSQ ≥ VGSQ − VP = {{ "%.3f"|format(result.saturation_limit) }} V</p>
+        {% endif %}
+        <div class="alert {{ 'ok' if b.status == 'SATURATION' else ('bad' if b.status == 'NO_PHYSICAL_ROOT' else 'warn') }}">
+          {{ b.message }}
+        </div>
+        <p class="muted small">สมการ: VG≈0, VGS=−ID·RS, VDS=VDD−ID·(RD+RS), ID=IDSS(1−VGS/VP)² (เลือกเฉพาะรากที่ physical)</p>
+      {% else %}
+        <p class="muted">ผลลัพธ์จะแสดงที่นี่</p>
+      {% endif %}
+    </section>
+
+    <section class="card wide">
+      <h2>Transfer Curve</h2>
+      {% if result %}
+        <img class="plot" src="data:image/png;base64,{{ result.plot_b64 }}" alt="JFET transfer curve ID vs VGS">
+        <details>
+          <summary>ดูจุดข้อมูลกราฟ (VP → 0 V)</summary>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>VGS (V)</th><th>ID (mA)</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for row in result.table %}
+                <tr><td>{{ "%.3f"|format(row.vgs) }}</td><td>{{ "%.4f"|format(row.id) }}</td><td>{{ row.status }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      {% else %}
+        <p class="muted">กราฟจะแสดงหลังคำนวณ (แกนมีหน่วย VGS (V), ID (mA))</p>
+      {% endif %}
+    </section>
+  </main>
+
+  <footer class="wrap foot muted small">
+    Lab 05 JFET Analyzer — Python/Flask UI เรียกโมเดลจาก <code>src/jfet_model.py</code> และ <code>src/self_bias.py</code> (สมการเดียวกับงาน CLI) · ไม่ใช่โปรเจกต์ BJT
+  </footer>
+</body>
+</html>
