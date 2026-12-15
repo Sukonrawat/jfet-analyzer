@@ -83,6 +83,9 @@
       <h2>Transfer Curve</h2>
       {% if result %}
         <img class="plot" src="data:image/png;base64,{{ result.plot_b64 }}" alt="JFET transfer curve ID vs VGS">
+        {% if result.bias.status != 'NO_PHYSICAL_ROOT' %}
+        <p class="muted small">Q-point บนกราฟ: VGSQ={{ "%.3f"|format(result.bias.vgsq_v) }} V, IDQ={{ "%.3f"|format(result.bias.idq_ma) }} mA ({{ result.bias.status }})</p>
+        {% endif %}
         <details>
           <summary>ดูจุดข้อมูลกราฟ (VP → 0 V)</summary>
           <div class="table-wrap">

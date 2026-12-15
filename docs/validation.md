@@ -21,6 +21,7 @@ python3 src/plot_transfer.py
 | J4 Self-bias (normal) | `VDD=15 V, RD=2 kΩ, RS=1 kΩ, IDSS=8 mA, VP=-4 V` | ได้ราก physical `IDQ=2 mA, VGSQ=-2 V, VDSQ=9 V` และผ่าน `VDS >= VGS-VP` | `IDQ=2.000 mA, VGSQ=-2.000 V, VDSQ=9.000 V, Status: SATURATION` | PASS |
 | J5 Self-bias (warning) | เปลี่ยนเฉพาะ `VDD=6 V` (ที่เหลือเหมือน J4) | สมการให้จุดเดียวกันทาง DC (`IDQ=2 mA, VGSQ=-2 V`) แต่ `VDSQ=0 V < VGS-VP=2 V` => ต้องเตือน | `IDQ=2.000 mA, VGSQ=-2.000 V, VDSQ=0.000 V, Status: WARNING, Message: ... not a reliable Q-point` | PASS |
 | J6 Invalid input | (a) `VP=+4 V` (ผิดสัญลักษณ์ N-channel), (b) `VGS=+1 V` | ต้อง reject พร้อมข้อความขอบเขตโมเดล (ไม่คำนวณต่อ) | (a) `ValueError: VP must be < 0 V ...` (b) `ValueError: VGS > 0 is outside this lab's N-channel Shockley model scope` | PASS |
+| J7 Q-point บนกราฟ | ค่าเดียวกับ J4 (`VDD=15 V, RD=2 kΩ, RS=1 kΩ, IDSS=8 mA, VP=-4 V`) | กราฟต้องทำเครื่องหมายจุด Q ที่ `(VGSQ=-2.000 V, IDQ=2.000 mA)` พร้อมข้อความ `SATURATION` และต้องไม่ใช้ภาพกราฟแทนผลคำนวณ | `python3 src/plot_transfer.py` พิมพ์ `Q-point on plot: VGSQ=-2.000 V, IDQ=2.000 mA, status=SATURATION`; `python3 -m unittest discover -s tests -v` → `OK` (5 tests) | PASS |
 
 ## การคำนวณอ้างอิง (แสดงแทนค่า)
 
@@ -100,6 +101,7 @@ Message: Shockley/saturation assumption not satisfied: VDSQ=0.000 V < VGSQ-VP=2.
 Saved: /Users/sukonrawatsukkeaw/Documents/jfet-analyzer/outputs/transfer_curve.png
 Points: 201 (VGS from -4.0 V to 0 V)
 Check: VGS=0V -> ID=8.000 mA, VGS=-2V -> ID=2.000 mA, VGS=-4V -> ID=0.000 mA
+Q-point on plot: VGSQ=-2.000 V, IDQ=2.000 mA, status=SATURATION
 ```
 
 ไฟล์กราฟ: `outputs/transfer_curve.png` (แกนมีหน่วย `VGS (V)`, `ID (mA)`)
@@ -107,15 +109,35 @@ Check: VGS=0V -> ID=8.000 mA, VGS=-2V -> ID=2.000 mA, VGS=-4V -> ID=0.000 mA
 ## Web UI check (เพิ่มตามคำขอผู้ใช้ — ใช้โมเดล/solver เดิม)
 ทดสอบผ่าน Flask test client (`python3` + `PYTHONPATH=src`) วันที่ตรวจจริง:
 - `GET /` -> 200 (หน้าเว็บโหลด)
-- `POST /analyze` (J4: VDD=15,RD=2,RS=1,IDSS=8,VP=-4,VGS=-2) -> 200 และแสดง `ID=2.000 mA`, `IDQ=2.000 mA`, `VGSQ=-2.000 V`, `VDSQ=9.000 V`, `SATURATION`
-- `POST /analyze` (J5: VDD=6) -> 200 และแสดง `VDSQ=0.000 V`, `WARNING`, `not a reliable Q-point`
+- `POST /analyze` (J4: VDD=15,RD=2,RS=1,IDSS=8,VP=-4,VGS=-2) -> 200 และแสดง `ID=2.000 mA`, `IDQ=2.000 mA`, `VGSQ=-2.000 V`, `VDSQ=9.000 V`, `SATURATION` และ caption `Q-point บนกราฟ: VGSQ=-2.000 V, IDQ=2.000 mA (SATURATION)`
+- `POST /analyze` (J5: VDD=6) -> 200 และแสดง `VDSQ=0.000 V`, `WARNING`, `not a reliable Q-point` และ caption `Q-point บนกราฟ: VGSQ=-2.000 V, IDQ=2.000 mA (WARNING)`
 - `POST /analyze` (J6a VP=+4) -> 200 พร้อมข้อความ error `VP must be < 0 ...`
 - `POST /analyze` (J6b VGS=+1) -> 200 พร้อมข้อความ error `VGS > 0 is outside this lab...`
 
-หมายเหตุ: เว็บเป็นชั้นแสดงผล (Flask) ที่เรียก `src/jfet_model.py` และ `src/self_bias.py` โดยไม่คัดลอกสมการ จึงให้ผลตรงกับ CLI/J1-J6
+หมายเหตุ: เว็บเป็นชั้นแสดงผล (Flask) ที่เรียก `src/jfet_model.py` และ `src/self_bias.py` โดยไม่คัดลอกสมการ จึงให้ผลตรงกับ CLI/J1-J7
+
+## ✓ ตรวจว่าเสร็จ (ตามเกณฑ์ในใบ Lab 05)
+
+| ข้อที่ต้องตรวจ | หลักฐานในโปรเจกต์นี้ | ผล |
+|---|---|---|
+| มีตารางอย่างน้อย 4 แถว พร้อม Expected / Observed และ PASS/FAIL ตามผลจริง | ตาราง “กรณีทดสอบ” ด้านบนมี J1–J7 (7 แถว) ทุกแถวมี Expected, Observed และ PASS/FAIL | ✅ |
+| มีวิธีคำนวณอ้างอิง Transfer อย่างน้อย 1 กรณี | “Transfer (J3) — Shockley”: แทนค่า `8*(1-(-2/-4))^2 = 2.0 mA` ด้านบน | ✅ |
+| มีวิธีคำนวณอ้างอิง Self-Bias อย่างน้อย 1 กรณี | “Self-bias (J4) — เลือกรากที่ถูกต้อง”: `ID^2-10ID+16=0` คัดราก 2 mA และคำนวณ `VDSQ=9 V` ด้านบน | ✅ |
+| ถ้าผลผิดให้เขียน FAIL แล้วแก้และรันใหม่ | วิธีปฏิบัติ: เมื่อ Observed ไม่ตรง Expected ให้เขียน `FAIL` ในแถวนั้น แก้โค้ด/หน่วย/การเลือกราก แล้วรันคำสั่งเดิมจนได้ `PASS` และอัปเดต Observed ให้เป็นผลล่าสุด — รอบสุดท้ายของรันนี้ไม่มีแถว FAIL | ✅ |
+| ไม่ใช้ภาพกราฟที่ AI วาดแทนผลคำนวณ | ตัวเลขอ้างอิงอยู่ในสมการและตารางข้างบน; กราฟ `outputs/transfer_curve.png` เป็นหลักฐานประกอบที่ทำเครื่องหมายจุด Q จาก `solve_self_bias()` พร้อมสถานะ ไม่ได้ถูกใช้แทนการคำนวณ | ✅ |
+| Q-point มี Validation บนกราฟ | J7 + `tests/test_plot_transfer.py` ตรวจตำแหน่ง `(-2 V, 2 mA)` และข้อความ `SATURATION` / `WARNING` บน figure จริง | ✅ |
+
+คำสั่งตรวจซ้ำ:
+```bash
+python3 src/main.py
+python3 src/plot_transfer.py
+python3 -m unittest discover -s tests -v
+```
 
 ## สรุป
-- ผ่านทุกกรณีที่ทดสอบ (J1-J6): ผลคำนวณตรงกับสมการอ้างอิง
+- ผ่านทุกกรณีที่ทดสอบ (J1-J7): ผลคำนวณตรงกับสมการอ้างอิง
 - กรณี J5 แสดง WARNING ถูกต้อง (ไม่แสดง false success)
 - กรณี input ผิดขอบเขต (J6) ถูก reject ด้วยข้อความชัดเจน
+- จุด Q แสดงบนกราฟพร้อมค่าและสถานะ (J7) และเว็บแสดง caption ตัวเลขเดียวกับ solver
 - เว็บ UI แสดงผลตรงกับโมเดลเดียวกัน (ทดสอบ J4/J5/J6 ผ่าน)
+- ชุดทดสอบ `python3 -m unittest discover -s tests -v` → 5 tests ผ่าน
